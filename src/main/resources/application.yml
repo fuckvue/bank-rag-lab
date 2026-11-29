@@ -1,0 +1,84 @@
+server:
+  port: ${SERVER_PORT:8090}
+
+spring:
+  application:
+    name: bank-rag-lab
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3316/bank_rag?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DB_USER:bank}
+    password: ${DB_PASSWORD:bank123}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Shanghai
+        format_sql: false
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6380}
+      timeout: 1500ms
+  rabbitmq:
+    host: ${RABBITMQ_HOST:127.0.0.1}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+  ai:
+    openai:
+      api-key: ${LLM_API_KEY:sk-not-configured}
+      base-url: ${LLM_BASE_URL:https://api.deepseek.com}
+      chat:
+        options:
+          model: ${LLM_MODEL:deepseek-chat}
+          temperature: 0.2
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+app:
+  llm:
+    enabled: ${LLM_ENABLED:false}
+  es:
+    url: ${ES_URL:http://127.0.0.1:9210}
+    index: ${ES_INDEX:bank_kb}
+  seed-path: ${SEED_PATH:etl/output/docs.jsonl}
+  golden-path: ${GOLDEN_PATH:src/main/resources/eval/golden-set.jsonl}
+  dq-path: ${DQ_PATH:etl/output/quality_report.json}
+  retrieval:
+    top-k: 5
+    bm25-size: 30
+    knn-size: 30
+    rrf-k: 60
+  mq:
+    enabled: ${MQ_ENABLED:false}
+    queue: ${MQ_QUEUE:kb.reindex}
+  rtf:
+    enabled: ${RTF_ENABLED:false}
+    url: ${RTF_DB_URL:jdbc:mysql://127.0.0.1:3317/test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${RTF_DB_USER:rtfuser}
+    password: ${RTF_DB_PASSWORD:rtfuser}
+    binlog-enabled: ${RTF_BINLOG_ENABLED:false}
+    seed-demo: ${RTF_SEED_DEMO:false}
+    server-id: ${RTF_SERVER_ID:12345}
+
+logging:
+  level:
+    com.bank.rag: INFO
+    org.springframework.ai: WARN

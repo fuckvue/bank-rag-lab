@@ -1,0 +1,47 @@
+{
+  "customers": [
+    {
+      "customer_id": "C100050",
+      "quality_flags": "风险等级缺失"
+    },
+    {
+      "customer_id": "C100102",
+      "quality_flags": "身份证缺失或校验失败;收入缺失或非正数"
+    },
+    {
+      "customer_id": "C100119",
+      "quality_flags": "身份证缺失或校验失败"
+    },
+    {
+      "customer_id": "C100251",
+      "quality_flags": "出生日期无法解析"
+    },
+    {
+      "customer_id": "C100314",
+      "quality_flags": "身份证缺失或校验失败"
+    }
+  ],
+  "transactions": [
+    {
+      "txn_id": "T202603903",
+      "quality_flags": "交易时间无法解析"
+    },
+    {
+      "txn_id": "T202604697",
+      "quality_flags": "交易时间无法解析"
+    },
+    {
+      "txn_id": "T202603977",
+      "quality_flags": "交易时间无法解析"
+    },
+    {
+      "txn_id": "T202604943",
+      "quality_flags": "金额缺失或非法"
+    },
+    {
+      "txn_id": "T202601936",
+      "quality_flags": "客户号不存在"
+    }
+  ],
+  "docs_problems": []
+}

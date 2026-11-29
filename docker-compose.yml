@@ -1,0 +1,171 @@
+name: bankrag
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: bankrag-mysql
+    restart: unless-stopped
+    ports:
+      - "3316:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: bank_rag
+      MYSQL_USER: bank
+      MYSQL_PASSWORD: bank123
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    container_name: bankrag-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  elasticsearch:
+    image: elasticsearch:7.6.2
+    container_name: bankrag-es
+    restart: unless-stopped
+    ports:
+      - "9210:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      TZ: Asia/Shanghai
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: bankrag-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: bank
+      RABBITMQ_DEFAULT_PASS: bank123
+      TZ: Asia/Shanghai
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  rtf-mysql:
+    image: mysql:8.0
+    container_name: bankrag-rtf-mysql
+    restart: unless-stopped
+    ports:
+      - "3317:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: test
+      MYSQL_USER: rtfuser
+      MYSQL_PASSWORD: rtfuser
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --log-bin=mysql-bin
+      - --binlog-format=ROW
+      - --server-id=1
+    volumes:
+      - rtf-mysql-data:/var/lib/mysql
+      - ./scripts/rtf-source-init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bankrag-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      rtf-mysql:
+        condition: service_healthy
+    ports:
+      - "8090:8090"
+    environment:
+      SERVER_PORT: "8090"
+      DB_URL: "jdbc:mysql://mysql:3306/bank_rag?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false"
+      DB_USER: bank
+      DB_PASSWORD: bank123
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      ES_URL: "http://elasticsearch:9200"
+      ES_INDEX: bank_kb
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: bank
+      SPRING_RABBITMQ_PASSWORD: bank123
+      SEED_PATH: /app/etl/output/docs.jsonl
+      DQ_PATH: /app/etl/output/quality_report.json
+      LLM_ENABLED: "${LLM_ENABLED:-false}"
+      LLM_API_KEY: "${LLM_API_KEY:-sk-not-configured}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.deepseek.com}"
+      LLM_MODEL: "${LLM_MODEL:-deepseek-chat}"
+      MQ_ENABLED: "true"
+      RTF_ENABLED: "true"
+      RTF_DB_URL: "jdbc:mysql://rtf-mysql:3306/test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false"
+      RTF_DB_USER: rtfuser
+      RTF_DB_PASSWORD: rtfuser
+      RTF_BINLOG_ENABLED: "true"
+      RTF_SEED_DEMO: "true"
+      RTF_SERVER_ID: "12345"
+      TZ: Asia/Shanghai
+    volumes:
+      - ./etl/output:/app/etl/output:ro
+
+volumes:
+  mysql-data:
+    name: bankrag-mysql-data
+  redis-data:
+    name: bankrag-redis-data
+  rtf-mysql-data:
+    name: bankrag-rtf-mysql-data
+  es-data:
+    name: bankrag-es-data

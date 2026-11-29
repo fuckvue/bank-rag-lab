@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>银行 AI 知识助手 · RAG + 数据治理实验台</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-mark">B</div>
+        <div>
+            <div class="brand-title">银行 AI 知识助手</div>
+            <div class="brand-sub">RAG · 混合检索 · 数据治理实验台</div>
+        </div>
+    </div>
+    <nav class="nav">
+        <button class="nav-item active" data-view="chat">智能问答</button>
+        <button class="nav-item" data-view="data">数据质量</button>
+        <button class="nav-item" data-view="eval">评测看板</button>
+        <button class="nav-item" data-view="kb">知识库</button>
+        <button class="nav-item" data-view="rtf">RTF 数据源</button>
+    </nav>
+    <div class="status" id="global-status">
+        <span class="dot"></span><span id="status-text">连接中…</span>
+    </div>
+</header>
+
+<main class="page">
+    <!-- ================= 问答 ================= -->
+    <section class="view active" id="view-chat">
+        <div class="hero">
+            <div>
+                <div class="eyebrow">BANK KNOWLEDGE COPILOT</div>
+                <h1>把制度文档，变成<br><span>可追溯的答案</span></h1>
+                <p>BM25 + 向量混合检索，逐条引用制度原文；没有命中就明确说“不知道”。</p>
+            </div>
+            <div class="hero-metrics">
+                <div><strong id="hero-docs">--</strong><span>制度文档</span></div>
+                <div><strong id="hero-chunks">--</strong><span>知识切片</span></div>
+                <div><strong id="hero-eval">--</strong><span>Recall@5</span></div>
+            </div>
+        </div>
+
+        <div class="chat-shell">
+            <aside class="chat-aside">
+                <div class="aside-block">
+                    <div class="aside-title">试试这样问</div>
+                    <button class="suggest" data-q="首套房首付比例是多少？">首套房首付比例是多少？</button>
+                    <button class="suggest" data-q="信用卡免息还款期最长多少天？">信用卡免息期有多长？</button>
+                    <button class="suggest" data-q="R3理财产品适合什么类型的投资者？">R3 理财适合谁？</button>
+                    <button class="suggest" data-q="可疑交易报告应在几个工作日内提交？">可疑交易报告时限？</button>
+                    <button class="suggest" data-q="存款保险最高偿付限额是多少？">存款保险赔多少？</button>
+                    <button class="suggest" data-q="手机银行UKey认证的单笔限额是多少？">UKey 转账限额？</button>
+                </div>
+                <div class="aside-block">
+                    <div class="aside-title">运行模式</div>
+                    <div class="mode-line"><span class="pill" id="llm-pill">离线抽取</span></div>
+                    <p class="hint" id="llm-hint">未配置大模型 Key 时，回答由制度原文抽取并引用；配置后自动切换为生成式回答。</p>
+                </div>
+                <div class="aside-block disclaimer">
+                    <div class="aside-title">合规提示</div>
+                    <p>本页面仅用于内部制度学习，不构成业务承诺。请勿输入客户身份证号、卡号、手机号等敏感信息。</p>
+                </div>
+            </aside>
+
+            <div class="chat-main">
+                <div class="messages" id="messages">
+                    <div class="msg assistant">
+                        <div class="avatar">AI</div>
+                        <div class="bubble">
+                            <div class="bubble-head">制度助手 <span class="tag">RAG</span></div>
+                            <p>你好，我可以帮你查房贷、信用卡、理财、反洗钱、征信、数据安全等内部制度。每个结论都会标注来源，方便你核对原文。</p>
+                        </div>
+                    </div>
+                </div>
+                <form class="composer" id="chat-form">
+                    <textarea id="chat-input" rows="1" placeholder="输入你的业务问题，例如：二套房首付比例是多少？" maxlength="500"></textarea>
+                    <button type="submit" id="send-btn">发送</button>
+                </form>
+                <div class="composer-foot">
+                    <span>Enter 发送 · Shift + Enter 换行</span>
+                    <span id="chat-status"></span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= 数据质量 ================= -->
+    <section class="view" id="view-data">
+        <div class="section-head">
+            <div>
+                <div class="eyebrow">DATA QUALITY</div>
+                <h2>数据清洗 · 质量报告</h2>
+                <p>从 342 条脏客户、5340 条脏交易和 480 条 FAQ 中，按可审计规则清洗、去重、脱敏。</p>
+            </div>
+            <button class="btn ghost" id="refresh-data">刷新报告</button>
+        </div>
+        <div class="stat-grid" id="dq-summary"></div>
+        <div class="panel" id="dq-panel">
+            <div class="empty">正在加载质量报告…</div>
+        </div>
+    </section>
+
+    <!-- ================= 评测 ================= -->
+    <section class="view" id="view-eval">
+        <div class="section-head">
+            <div>
+                <div class="eyebrow">EVALUATION LOOP</div>
+                <h2>Golden Dataset · 自动评测</h2>
+                <p>30 条银行高频问题，衡量检索召回、排序质量与答案要点覆盖，避免“感觉还行”。</p>
+            </div>
+            <div class="actions">
+                <button class="btn" id="run-eval">运行 30 条评测</button>
+            </div>
+        </div>
+        <div class="stat-grid" id="eval-metrics"></div>
+        <div class="panel">
+            <div class="panel-head">
+                <h3>最近一次评测</h3>
+                <span class="muted" id="eval-time"></span>
+            </div>
+            <div id="eval-table"><div class="empty">还没有评测记录，点击右上角运行。</div></div>
+        </div>
+        <div class="panel">
+            <div class="panel-head"><h3>历史记录</h3></div>
+            <div id="eval-history"></div>
+        </div>
+    </section>
+
+    <!-- ================= 知识库 ================= -->
+    <section class="view" id="view-kb">
+        <div class="section-head">
+            <div>
+                <div class="eyebrow">KNOWLEDGE BASE</div>
+                <h2>文档与索引</h2>
+                <p>支持 Markdown / TXT / PDF / DOCX。上传后自动解析、切片、向量化并写入 Elasticsearch。</p>
+            </div>
+            <div class="actions">
+                <button class="btn ghost" id="reindex-btn">重建索引</button>
+                <button class="btn" id="upload-btn">上传文档</button>
+                <input type="file" id="file-input" accept=".md,.txt,.pdf,.docx" hidden>
+            </div>
+        </div>
+        <div class="stat-grid" id="kb-stats"></div>
+        <div class="panel">
+            <div class="panel-head">
+                <h3>文档列表</h3>
+                <span class="muted" id="kb-count"></span>
+            </div>
+            <div id="kb-table"><div class="empty">加载中…</div></div>
+        </div>
+    </section>
+
+    <!-- ================= RTF 数据源 ================= -->
+    <section class="view" id="view-rtf">
+        <div class="section-head">
+            <div>
+                <div class="eyebrow">RTF DATA LAKE</div>
+                <h2>RTF 源库 · 实时接入</h2>
+                <p>读取 rtf-lake 的 MySQL 源库（test.test_usermessage / test.test_studentscore / kb_document），并通过 binlog 把知识表变更同步到 RAG。</p>
+            </div>
+            <div class="actions">
+                <button class="btn ghost" id="rtf-refresh">刷新</button>
+                <button class="btn ghost" id="rtf-simulate">模拟 RTF 变更</button>
+                <button class="btn" id="rtf-sync">同步 kb_document</button>
+            </div>
+        </div>
+        <div class="stat-grid" id="rtf-stats"></div>
+        <div class="panel">
+            <div class="panel-head">
+                <h3>RTF 源表</h3>
+                <span class="muted" id="rtf-source-note"></span>
+            </div>
+            <div id="rtf-tables"><div class="empty">加载中…</div></div>
+        </div>
+        <div class="panel">
+            <div class="panel-head">
+                <h3>表数据预览</h3>
+                <span class="muted" id="rtf-preview-title"></span>
+            </div>
+            <div id="rtf-preview"><div class="empty">点击上方表名查看数据</div></div>
+        </div>
+        <div class="panel">
+            <div class="panel-head">
+                <h3>RTF 事件流</h3>
+                <span class="muted">binlog 自动采集 / 手动事件</span>
+            </div>
+            <div id="rtf-events"><div class="empty">暂无事件</div></div>
+        </div>
+    </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>
